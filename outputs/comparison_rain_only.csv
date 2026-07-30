@@ -1,0 +1,2 @@
+model,macro_f1,high_recall,f1_low,f1_med,f1_high
+LSTM rain-only,0.3622,0.1234,0.7432,0.2071,0.1363
