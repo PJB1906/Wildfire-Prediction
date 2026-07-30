@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Data & model artifacts (large, don't commit)
+data/raw/**
+!data/raw/.gitkeep
+data/processed/**
+!data/processed/.gitkeep
+outputs/**
+!outputs/.gitkeep
+*.pth
+*.pt
+*.tif
+*.tiff
+*.geojson
+*.shp
+*.shx
+*.dbf
+
+# Jupyter / Colab
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+
+# Credentials
+.env
+*.pem
