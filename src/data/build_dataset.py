@@ -328,9 +328,22 @@ def build_dataset(force_firms: bool = False, force_power: bool = False) -> None:
         print("No AppEEARS download yet — weather-only features (OK for H1)")
 
     # If veg features requested but many NaNs, strip them for robustness
-    X, y, dates, lats, lons = build_sequences(
-        samples, power, stats, veg, feature_names
-    )
+    try:
+        X, y, dates, lats, lons = build_sequences(
+            samples, power, stats, veg, feature_names
+        )
+    except RuntimeError:
+        if veg is not None:
+            print(
+                "No sequences with vegetation features (likely NDVI/LST coverage "
+                "gaps) — retrying weather-only."
+            )
+            feature_names = list(config.WEATHER_FEATURES)
+            X, y, dates, lats, lons = build_sequences(
+                samples, power, stats, None, feature_names
+            )
+        else:
+            raise
 
     # Drop veg dims if still mostly missing (safety)
     if any(f in feature_names for f in config.VEG_FEATURES):
