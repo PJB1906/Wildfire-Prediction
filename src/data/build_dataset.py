@@ -56,12 +56,14 @@ def prepare_firms(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def _parse_confidence(series: pd.Series) -> pd.Series:
-    """VIIRS SP uses low/nominal/high strings; some products use 0–100 ints."""
+    """VIIRS uses l/n/h (or low/nominal/high); some products use 0–100 ints."""
 
     def one(v):
         if isinstance(v, str):
-            m = {"low": 20, "nominal": 50, "high": 80}
-            return m.get(v.strip().lower(), 50)
+            m = {"l": 20, "low": 20, "n": 50, "nominal": 50, "h": 80, "high": 80}
+            key = v.strip().lower()
+            if key in m:
+                return m[key]
         try:
             return float(v)
         except (TypeError, ValueError):
@@ -171,22 +173,24 @@ def sample_cell_days(
     season_days: Iterable[pd.Timestamp],
     rng: np.random.Generator,
 ) -> pd.DataFrame:
-    """Fire cell-days + NEG_RATIO negatives from cells with no season fires."""
-    fire_cells = set(zip(fire_cell_days["cell_lat"], fire_cell_days["cell_lon"]))
-    cold_cells = [c for c in all_centroids if c not in fire_cells]
-    if not cold_cells:
-        cold_cells = all_centroids
+    """Fire cell-days + NEG_RATIO negatives from every other cell-day.
 
-    season_days = list(season_days)
-    n_neg = len(fire_cell_days) * config.NEG_RATIO
-    idx_cells = rng.integers(0, len(cold_cells), size=n_neg)
-    idx_days = rng.integers(0, len(season_days), size=n_neg)
+    Negatives may come from cells that burned on other days. Drawing them only
+    from never-burned cells would let a model score well by recognising places.
+    """
+    fire_keys = {
+        (r.cell_lat, r.cell_lon, pd.Timestamp(r.date)) for r in fire_cell_days.itertuples()
+    }
+    candidates = [
+        (lat, lon, pd.Timestamp(day))
+        for lat, lon in all_centroids
+        for day in season_days
+        if (lat, lon, pd.Timestamp(day)) not in fire_keys
+    ]
+    n_neg = min(len(fire_cell_days) * config.NEG_RATIO, len(candidates))
+    picked = rng.choice(len(candidates), size=n_neg, replace=False)
     neg = pd.DataFrame(
-        {
-            "cell_lat": [cold_cells[i][0] for i in idx_cells],
-            "cell_lon": [cold_cells[i][1] for i in idx_cells],
-            "date": [season_days[i] for i in idx_days],
-        }
+        [candidates[i] for i in picked], columns=["cell_lat", "cell_lon", "date"]
     )
     pos = fire_cell_days[["cell_lat", "cell_lon", "date"]].copy()
     pos["is_fire_seed"] = 1
